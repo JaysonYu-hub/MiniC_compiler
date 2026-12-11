@@ -13,8 +13,8 @@ class SemanticAnalyzer {
     int nextScope_ = 0;
     bool hasMain_ = false;
     int lookup(const std::string& name, Position pos) const;
-    Type expression(Expr& e);
-    void statement(Stmt& s);
+    Type expression(ExprAST& expression);
+    void statement(StmtAST& statement);
     void require(Type actual, Type expected, Position p, const std::string& context) const;
 public:
     SemanticResult analyze(Program& p);

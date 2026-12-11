@@ -18,6 +18,45 @@ int main() {
         check(tokens.front().value.pos.line == 1, "scanner location did not reset");
         auto program = parse(tokens);
         check(program.root->items.size() == 1, "parser block structure");
+        auto* declaration = dynamic_cast<VarDeclAST*>(program.root->items[0].get());
+        check(declaration != nullptr, "declaration must use VarDeclAST");
+        check(declaration->var_defs.size() == 1, "VarDefAST list");
+        check(dynamic_cast<PrimaryExprAST*>(declaration->var_defs[0]->init_val.get()) != nullptr,
+              "literal must use PrimaryExprAST");
+
+        auto tree = parse(lex("int x=2+3*4;"));
+        auto* treeDecl = dynamic_cast<VarDeclAST*>(tree.root->items[0].get());
+        check(treeDecl != nullptr, "expression declaration");
+        auto* add = dynamic_cast<BinaryExprAST*>(treeDecl->var_defs[0]->init_val.get());
+        check(add != nullptr && add->op == Op::Plus, "addition node");
+        auto* multiply = dynamic_cast<BinaryExprAST*>(add->right.get());
+        check(multiply != nullptr && multiply->op == Op::Multiply, "multiplication precedence");
+
+        // %union 使用裸指针：反复触发栈清理，再解析正常输入。
+        // 在 ASan/LSan 构建下同时检查错误路径的泄漏、重复释放和悬空访问。
+        const std::vector<std::string> invalidPrograms = {
+            "int x = (1 + 2) * ;",
+            "int x=1, y=2, ;",
+            "int x=1; {bool b=true; if(b) {x=2;}",
+            "int x=1; while(true) if(false) x=;",
+            "int main(){int x=1;return (x+);}",
+            "int other(){int x=1;}",
+            "bool main(){bool b=true;}",
+            "int x=1+99999999999999999999;"
+        };
+        for (int repeat = 0; repeat < 20; ++repeat) {
+            for (const auto& source : invalidPrograms) {
+                rejected = false;
+                try {
+                    parse(lex(source));
+                } catch (const Diagnostic& error) {
+                    rejected = error.stage == "parser";
+                }
+                check(rejected, "invalid program accepted during parser cleanup test");
+            }
+            auto recovered = parse(lex("int x=1;"));
+            check(recovered.root->items.size() == 1, "parse after previous error");
+        }
         SemanticAnalyzer sema;
         auto symbols = sema.analyze(program);
         check(symbols.symbols.size() == 1 && symbols.symbols[0].id == 0, "symbol identity");

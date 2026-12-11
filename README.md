@@ -68,6 +68,8 @@ wsl -d Ubuntu-22.04-G -- bash -lc 'cd /mnt/g/PKU_build/MiniC_compiler && ./build
 
 每个模块提供独立接口，驱动层按顺序组合。Flex 扫描入口使用一次编译任务内的状态指针，当前不支持多线程并发扫描。
 
+AST 采用课程风格的 `BaseAST` 继承体系，语法文件使用 `%union`、`Exp/AddExp/MulExp` 和显式节点构造。语义分析与 TAC 仍是独立模块；节点的 `Dump()` 只展示树。对应调整见 [AST 与文法重构说明](docs/09_AST与文法课程风格重构.md)。
+
 ## 示例和学习文档
 
 三个示例在 `tests/examples`，分别展示算术与布尔表达式、分支与遮蔽、循环与短路。

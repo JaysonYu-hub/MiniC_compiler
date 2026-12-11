@@ -25,8 +25,8 @@ class TACGenerator {
     void mark(int label, Position pos);
     void jump(int label, Position pos);
     void move(Operand dest, Operand src, Position pos);
-    Operand expression(const Expr& e);
-    void statement(const Stmt& s);
+    Operand expression(const ExprAST& expression);
+    void statement(const StmtAST& statement);
 public:
     TACProgram generate(const Program& p, const SemanticResult& symbols);
 };

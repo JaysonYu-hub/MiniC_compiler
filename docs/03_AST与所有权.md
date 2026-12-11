@@ -4,17 +4,17 @@
 
 ## 新 AST 如何组织
 
-Program 拥有根 Block。Stmt 区分 Block、Decl、Assign、If、While、Empty、Return；Expr 区分 Literal、Name、Unary、Binary。它们使用 Kind 枚举和 switch 访问，不引入访问者框架。
+Program 拥有根 BlockAST。BaseAST 是公共基类，保存源码位置并声明虚函数 Dump；ExprAST 和 StmtAST 分别是表达式、语句的基类。每种具体节点有独立的类，不再通过 Kind 选择一组共享字段。
 
-这一版沿用原项目用 unique_ptr 表达子节点所有权的方式，但不照搬每种节点一个子类的完整结构。对当前小语法，少量节点标签足以清楚表示结构。代价是一个结构里有些字段只对特定 Kind 有效，访问时必须先判断 Kind。
+BinaryExprAST 只有 left、right 和 op；UnaryExprAST 使用 operand 和 op；PrimaryExprAST 保存字面量；LValAST 保存名称和符号编号。VarDeclAST 保存类型和多个 VarDefAST，VarDefAST 保存名称及可为空的 init_val。
 
-例如 Binary 必须有 left/right；Unary 只使用 left；Literal 使用 value/type；Name 使用 name，语义检查后再填 symbol。
+AssignAST 拥有 lval 和 exp；IfElseAST 拥有 condition、then_stmt、else_stmt；WhileAST 拥有 condition 和 body。读类声明就能知道节点的结构，不必再记住“Unary 的操作数存在 left”之类约定。
 
 ## unique_ptr 为什么要 move
 
-表达式 `1+2` 的两个子树在语法归约后交给新的 Binary 节点。std::move 不复制子树，而是转交独占所有权。归约结束后，旧语义值不再持有节点，新父节点负责最终释放。
+表达式 `1+2` 的两个子树在语法归约后交给新的 BinaryExprAST。动作先将裸指针放进局部 unique_ptr，再清空 Bison 栈中的原指针，最后用 std::move 转交给父节点。std::move 不复制子树，新父节点负责最终释放。
 
-子节点列表采用 vector<unique_ptr<Stmt>>。vector 管理顺序，unique_ptr 管理节点生命周期；不是“vector 和 unique_ptr 二选一”。Bison C++ variant 可以直接保存这些类型，不再用 vector<BaseAST*> 手动接管每个元素。
+子节点列表采用 vector<unique_ptr<StmtAST>>。vector 管理顺序，unique_ptr 管理节点生命周期；不是“vector 和 unique_ptr 二选一”。%union 保存指向列表的裸指针，%destructor 在语法失败时删除列表；列表内部的 unique_ptr 随之释放子树。不能把 unique_ptr 对象本身直接当作普通 %union 字段。
 
 ## AST 上为什么保存类型和 Symbol ID
 
@@ -28,7 +28,7 @@ Program 拥有根 Block。Stmt 区分 Block、Decl、Assign、If、While、Empty
 
 ## Dump 与 Eval 的区别
 
-旧 Dump 输出的是 Koopa IR。新 printAST 只显示语法结构，TACGenerator 才负责生成代码。
+旧 Dump 输出的是 Koopa IR。现在 printAST 调用节点的虚函数 Dump，只显示语法结构。独立 SemanticAnalyzer 使用 dynamic_cast 识别节点并做语义检查，独立 TACGenerator 负责生成代码。这里选择直观的类型分支，不额外引入访问者框架；这不是面向比赛编译速度的优化。
 
 旧 BaseAST::Eval 默认返回 0。新版本没有通用 Eval，避免把“不支持求值”误当作常量零。以后做常量折叠，应返回明确的可求值结果或失败状态，并保留除零、溢出的语义。
 
