@@ -30,5 +30,6 @@ class TACGenerator {
 public:
     TACProgram generate(const Program& p, const SemanticResult& symbols);
 };
+void printTACInstruction(const Instruction& instruction, std::ostream& out);
 void printTAC(const TACProgram& program, std::ostream& out);
 }

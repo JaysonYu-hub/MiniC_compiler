@@ -1,4 +1,5 @@
 #include "parser/driver.hpp"
+#include "ir/cfg.hpp"
 #include "vm/vm.hpp"
 #include <filesystem>
 #include <fstream>
@@ -7,7 +8,7 @@
 using namespace minic;
 static void usage() {
     std::cout << "MiniC teaching compiler\n"
-        "Usage: minic [--tokens|--ast|--check|--tac|--target|--run|--all] file.mc\n"
+        "Usage: minic [--tokens|--ast|--check|--tac|--cfg|--target|--run|--all] file.mc\n"
         "             [--out-dir DIRECTORY] [--max-steps N]\n"
         "       minic --execute program.mvm [--max-steps N]\n"
         "Default: --all. --out-dir saves completed stages as separate files.\n";
@@ -32,7 +33,8 @@ int main(int argc, char** argv) {
                     stepLimit = static_cast<size_t>(n);
                 }
             } else if (arg == "--tokens" || arg == "--ast" || arg == "--check" || arg == "--tac" ||
-                       arg == "--target" || arg == "--run" || arg == "--all" || arg == "--execute") mode = arg;
+                       arg == "--cfg" || arg == "--target" || arg == "--run" ||
+                       arg == "--all" || arg == "--execute") mode = arg;
             else if (!arg.empty() && arg[0] == '-') throw std::runtime_error("unknown option: " + arg);
             else if (input.empty()) input = arg;
             else throw std::runtime_error("only one input file is supported");
@@ -71,6 +73,11 @@ int main(int argc, char** argv) {
         auto tac = TACGenerator{}.generate(program, symbols);
         output("--tac", "04_tac.txt", [&](auto& out) { printTAC(tac, out); });
         if (mode == "--tac") return 0;
+        if (mode == "--cfg") {
+            const auto graph = buildCFG(tac);
+            output("--cfg", "04_cfg.txt", [&](auto& out) { printCFG(tac, graph, out); });
+            return 0; // CFG 是分析结果，不进入目标代码生成或执行。
+        }
         auto target = lower(tac);
         output("--target", "05_target.mvm", [&](auto& out) { printTarget(target, out); });
         if (mode == "--target") return 0;

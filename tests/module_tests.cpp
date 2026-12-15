@@ -1,4 +1,5 @@
 #include "parser/driver.hpp"
+#include "ir/cfg.hpp"
 #include "vm/vm.hpp"
 #include <iostream>
 #include <sstream>
@@ -7,8 +8,53 @@ using namespace minic;
 static void check(bool condition, const char* message) {
     if (!condition) throw std::runtime_error(message);
 }
+
+static void testCFG() {
+    check(buildCFG({}).blocks.empty(), "empty TAC must have no blocks");
+    using Kind = Instruction::Kind;
+    Instruction branch{Kind::Branch, {2, 1}};
+    branch.target = 7;
+    branch.alternative = 7;
+    Instruction label{Kind::Label, {3, 1}};
+    label.target = 7;
+    Instruction ret{Kind::Return, {4, 1}};
+    Instruction move{Kind::Move, {5, 1}};
+    TACProgram tac;
+    tac.code = {branch, label, ret, move};
+
+    const auto graph = buildCFG(tac);
+    check(graph.blocks.size() == 3, "CFG must split after branch and return");
+    check(graph.blocks[1].begin == 1 && graph.blocks[1].end == 3, "CFG block range");
+    const auto& successors = graph.blocks[0].successors;
+    check(successors.size() == 2 && successors[0].block == 1 && successors[1].block == 1 &&
+          successors[0].kind == EdgeKind::True && successors[1].kind == EdgeKind::False,
+          "true and false edges must survive a shared destination");
+    const auto& predecessors = graph.blocks[1].predecessors;
+    check(predecessors.size() == 2 && predecessors[0].block == 0 && predecessors[1].block == 0,
+          "CFG reverse edges");
+    check(graph.blocks[1].successors.empty() && graph.blocks[2].predecessors.empty(),
+          "return must not fall through");
+
+    auto expectError = [&](const char* message) {
+        try {
+            buildCFG(tac);
+        } catch (const Diagnostic& error) {
+            check(error.stage == "cfg" && std::string(error.what()).find(message) != std::string::npos,
+                  "wrong CFG diagnostic");
+            return;
+        }
+        throw std::runtime_error("invalid TAC accepted by CFG");
+    };
+    tac.code.push_back(label);
+    expectError("duplicate label L7");
+    tac.code.pop_back();
+    tac.code[0].alternative = 99;
+    expectError("undefined label L99");
+}
+
 int main() {
     try {
+        testCFG();
         // 同一进程先发生词法错误，再扫描新输入，不能保留旧的 COMMENT 状态。
         bool rejected = false;
         try { lex("/* unfinished"); } catch (const Diagnostic&) { rejected = true; }

@@ -195,35 +195,39 @@ static std::string operand(Operand value) {
     return prefix + std::to_string(value.value);
 }
 
+void printTACInstruction(const Instruction& instruction, std::ostream& out) {
+    switch (instruction.kind) {
+    case Instruction::Kind::Move:
+        out << operand(instruction.destination) << " = " << operand(instruction.left);
+        break;
+    case Instruction::Kind::Unary:
+        out << operand(instruction.destination) << " = " << opName(instruction.op)
+            << ' ' << operand(instruction.left);
+        break;
+    case Instruction::Kind::Binary:
+        out << operand(instruction.destination) << " = " << operand(instruction.left)
+            << ' ' << opName(instruction.op) << ' ' << operand(instruction.right);
+        break;
+    case Instruction::Kind::Label:
+        out << "Label L" << instruction.target;
+        break;
+    case Instruction::Kind::Jump:
+        out << "Jmp L" << instruction.target;
+        break;
+    case Instruction::Kind::Branch:
+        out << "Cjmp (" << operand(instruction.left) << ", L" << instruction.target
+            << ", L" << instruction.alternative << ')';
+        break;
+    case Instruction::Kind::Return:
+        out << "Return " << operand(instruction.left);
+        break;
+    }
+    out << '\n';
+}
+
 void printTAC(const TACProgram& program, std::ostream& out) {
     for (const auto& instruction : program.code) {
-        switch (instruction.kind) {
-        case Instruction::Kind::Move:
-            out << operand(instruction.destination) << " = " << operand(instruction.left);
-            break;
-        case Instruction::Kind::Unary:
-            out << operand(instruction.destination) << " = " << opName(instruction.op)
-                << ' ' << operand(instruction.left);
-            break;
-        case Instruction::Kind::Binary:
-            out << operand(instruction.destination) << " = " << operand(instruction.left)
-                << ' ' << opName(instruction.op) << ' ' << operand(instruction.right);
-            break;
-        case Instruction::Kind::Label:
-            out << "Label L" << instruction.target;
-            break;
-        case Instruction::Kind::Jump:
-            out << "Jmp L" << instruction.target;
-            break;
-        case Instruction::Kind::Branch:
-            out << "Cjmp (" << operand(instruction.left) << ", L" << instruction.target
-                << ", L" << instruction.alternative << ')';
-            break;
-        case Instruction::Kind::Return:
-            out << "Return " << operand(instruction.left);
-            break;
-        }
-        out << '\n';
+        printTACInstruction(instruction, out);
     }
 }
 

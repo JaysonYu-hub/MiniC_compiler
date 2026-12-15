@@ -158,4 +158,25 @@ bad("VM uninitialized", "slots 1\n0: LOAD 0\n1: HALT\n", "runtime", "uninitializ
 bad("VM bad slot", "slots 1\n0: LOAD 2\n1: HALT\n", "target", "invalid VM file", "--execute")
 bad("VM nonempty stack", "slots 0\n0: PUSH 1\n1: HALT\n", "runtime", "nonempty", "--execute")
 bad("VM no halt", "slots 0\n0: PUSH 1\n", "runtime", "without HALT", "--execute")
+good("CFG empty", "", ["(empty CFG)"], "--cfg")
+good("CFG straight line", "int x=1;", ["entry: B0\nB0 [0, 1)", "pred: -\n  succ: -"], "--cfg")
+good("CFG if-else join", "int x=0;if(true)x=1;else x=2;int y=x;",
+     ["succ: B1(true) B2(false)", "pred: B1(jump) B2(fallthrough)"], "--cfg")
+loop = pathlib.Path(__file__).parent / "examples" / "03_loop.mc"
+good("CFG while back and exit edges", loop.read_text(encoding="utf-8"),
+     ["pred: B0(fallthrough) B2(jump)", "succ: B2(true) B3(false)", "succ: B1(jump)"], "--cfg")
+good("CFG does not execute", "int x=1/0;", ["1 / 0"], "--cfg")
+bad("CFG requires valid semantics", "int x=true;", "semantic", "initializer", "--cfg")
+
+with tempfile.TemporaryDirectory() as folder:
+    out = pathlib.Path(folder) / "cfg"
+    p = subprocess.run([compiler, "--cfg", str(loop), "--out-dir", str(out)],
+                       text=True, capture_output=True, timeout=10)
+    assert p.returncode == 0, p.stderr
+    assert sorted(path.name for path in out.iterdir()) == [
+        "01_tokens.txt", "02_ast.txt", "03_symbols.txt", "04_cfg.txt", "04_tac.txt"
+    ]
+    assert "succ: B2(true) B3(false)" in (out / "04_cfg.txt").read_text(encoding="utf-8")
+    count += 1
+
 print(f"PASS: {count} MiniC checks")
