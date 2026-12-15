@@ -28,3 +28,18 @@
 可以这样讲：“原 TAC 用标签写出跳转，CFG 把跳转变成块和块之间的关系。`B2` 回到 `B1`，比较会重新执行；条件为假则走到 `B3`。注意 `B3` 后还有短路表达式，所以完整图不止四块。”
 
 要保存演示结果，可加 `--out-dir out/cfg-demo`，查看其中的 `04_cfg.txt`；目录已有同名输出时用新目录。该模式生成前端和 TAC 的阶段文件，但不生成 `.mvm` 或运行结果。
+
+## 选做：CFG 图形化
+
+在 WSL 的项目目录运行：
+
+```bash
+./build/minic --cfg-svg tests/examples/03_loop.mc > out/while-cfg.svg
+explorer.exe "$(wslpath -w "$PWD/out/while-cfg.svg")"
+```
+
+如果 `out` 还不存在，先执行 `mkdir -p out`；也可以直接在 Windows 浏览器打开输出文件。使用 `--out-dir out/cfg-visual` 则会保存到 `04_cfg.svg`，同时保存前面的 Token、AST、符号表和 TAC 文件。
+
+每个矩形是一块，显示编号、TAC 范围和原指令。每条带箭头的线来自已有 CFG 的后继列表，不重新分析 TAC：绿色 `true`、红色 `false`、蓝色 `jump`、灰色 `fallthrough`。蓝色只表示无条件跳转；在这个例子中，从 B2 指回 B1 的那条蓝线才是循环回边。红色从 B1 指向 B3 的线是循环退出边。
+
+实现位于 `src/ir/cfg_svg.cpp`：基本块纵排，箭头从右侧布线，文本按 XML 规则转义（例如指令里的 `<=`）。布局主要用于小型课设示例，没有做复杂图的自动布局。这实现的是 CFG 图形化；AST 仍然输出文本树。

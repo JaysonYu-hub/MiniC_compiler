@@ -31,6 +31,7 @@ wsl -d Ubuntu-22.04-G -- bash -lc 'cd /mnt/g/PKU_build/MiniC_compiler && ./build
 ./build/minic --check tests/examples/02_branch.mc
 ./build/minic --tac tests/examples/03_loop.mc
 ./build/minic --cfg tests/examples/03_loop.mc
+./build/minic --cfg-svg tests/examples/03_loop.mc > cfg.svg
 ./build/minic --target tests/examples/03_loop.mc
 ./build/minic --run tests/examples/03_loop.mc
 ./build/minic --all tests/examples/03_loop.mc --out-dir out/loop-demo
@@ -43,7 +44,7 @@ wsl -d Ubuntu-22.04-G -- bash -lc 'cd /mnt/g/PKU_build/MiniC_compiler && ./build
 
 编译器成功退出码为 0，诊断失败为 1。MiniC 的 `return` 值作为结果打印，不用作宿主编译器进程退出码。VM 默认最多执行 1000000 条指令，可用 `--max-steps N` 调整；这是本地执行器的安全措施，不影响编译，也不跳过测试或伪造结果。
 
-`--cfg` 是独立的选做分析模式：在 TAC 之后打印基本块、前驱和后继，不生成或执行目标指令。搭配 `--out-dir` 会另存 `04_cfg.txt`；`--all` 的输出保持不变。见 [CFG 设计与演示](docs/10_基本块与CFG.md)。
+`--cfg` 在 TAC 之后打印基本块、前驱和后继；`--cfg-svg` 将同一张 CFG 导出为浏览器可打开的 SVG，无需 Graphviz。搭配 `--out-dir` 分别保存 `04_cfg.txt` 和 `04_cfg.svg`。两者都不生成或执行目标指令，`--all` 保持不变。见 [CFG 设计与演示](docs/10_基本块与CFG.md)。
 
 ## 支持范围
 

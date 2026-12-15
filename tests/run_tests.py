@@ -5,6 +5,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 
 compiler = str(pathlib.Path(sys.argv[1]).resolve())
 count = 0
@@ -178,5 +179,42 @@ with tempfile.TemporaryDirectory() as folder:
     ]
     assert "succ: B2(true) B3(false)" in (out / "04_cfg.txt").read_text(encoding="utf-8")
     count += 1
+
+def check_svg(svg, blocks, edges):
+    ns = {"svg": "http://www.w3.org/2000/svg"}
+    root = ET.fromstring(svg)
+    assert root.tag == "{http://www.w3.org/2000/svg}svg"
+    groups = root.findall(".//svg:g", ns)
+    assert [g.attrib["id"] for g in groups if "id" in g.attrib] == blocks
+    found = [(g.attrib["data-from"], g.attrib["data-to"], g.attrib["data-kind"])
+             for g in groups if "data-from" in g.attrib]
+    assert found == edges, found
+    paths = root.findall(".//svg:g[@data-kind]/svg:path", ns)
+    assert len(paths) == len(edges)
+    assert all(path.attrib.get("marker-end") == "url(#arrow)" for path in paths)
+    return "".join(root.itertext())
+
+
+with tempfile.TemporaryDirectory() as folder:
+    out = pathlib.Path(folder) / "svg"
+    p = subprocess.run([compiler, "--cfg-svg", str(loop), "--out-dir", str(out)],
+                       text=True, capture_output=True, timeout=10)
+    assert p.returncode == 0, p.stderr
+    assert p.stdout == (out / "04_cfg.svg").read_text(encoding="utf-8")
+    assert sorted(path.name for path in out.iterdir()) == [
+        "01_tokens.txt", "02_ast.txt", "03_symbols.txt", "04_cfg.svg", "04_tac.txt"
+    ]
+    labels = check_svg(p.stdout, [f"B{i}" for i in range(6)], [
+        ("B0", "B1", "fallthrough"), ("B1", "B2", "true"), ("B1", "B3", "false"),
+        ("B2", "B1", "jump"), ("B3", "B5", "true"), ("B3", "B4", "false"),
+        ("B4", "B5", "fallthrough")
+    ])
+    assert "t0 = v0 <= 5" in labels and "Return v1" in labels
+    count += 1
+
+p = invoke("", "--cfg-svg")
+assert p.returncode == 0 and "(empty CFG)" in check_svg(p.stdout, [], []), p.stderr
+count += 1
+bad("CFG SVG requires valid semantics", "int x=true;", "semantic", "initializer", "--cfg-svg")
 
 print(f"PASS: {count} MiniC checks")

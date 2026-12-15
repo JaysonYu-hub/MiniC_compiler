@@ -27,5 +27,6 @@ struct ControlFlowGraph {
 
 ControlFlowGraph buildCFG(const TACProgram& program);
 void printCFG(const TACProgram& program, const ControlFlowGraph& graph, std::ostream& out);
+void printCFGSvg(const TACProgram& program, const ControlFlowGraph& graph, std::ostream& out);
 
 } // namespace minic

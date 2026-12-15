@@ -8,10 +8,11 @@
 using namespace minic;
 static void usage() {
     std::cout << "MiniC teaching compiler\n"
-        "Usage: minic [--tokens|--ast|--check|--tac|--cfg|--target|--run|--all] file.mc\n"
+        "Usage: minic [--tokens|--ast|--check|--tac|--cfg|--cfg-svg|--target|--run|--all] file.mc\n"
         "             [--out-dir DIRECTORY] [--max-steps N]\n"
         "       minic --execute program.mvm [--max-steps N]\n"
-        "Default: --all. --out-dir saves completed stages as separate files.\n";
+        "Default: --all. --out-dir saves completed stages as separate files.\n"
+        "--cfg-svg writes a standalone SVG to stdout (also 04_cfg.svg with --out-dir).\n";
 }
 int main(int argc, char** argv) {
     std::string input, directory, mode = "--all";
@@ -33,21 +34,25 @@ int main(int argc, char** argv) {
                     stepLimit = static_cast<size_t>(n);
                 }
             } else if (arg == "--tokens" || arg == "--ast" || arg == "--check" || arg == "--tac" ||
-                       arg == "--cfg" || arg == "--target" || arg == "--run" ||
+                       arg == "--cfg" || arg == "--cfg-svg" || arg == "--target" || arg == "--run" ||
                        arg == "--all" || arg == "--execute") mode = arg;
             else if (!arg.empty() && arg[0] == '-') throw std::runtime_error("unknown option: " + arg);
             else if (input.empty()) input = arg;
             else throw std::runtime_error("only one input file is supported");
         }
         if (input.empty()) { usage(); return 1; }
+
         std::ifstream stream(input, std::ios::binary);
+
         if (!stream) throw std::runtime_error("cannot open input: " + input);
+
         if (mode == "--execute") {
             if (!directory.empty()) throw std::runtime_error("--execute does not accept --out-dir");
             const auto target = readTarget(stream);
             printResult(target, execute(target, stepLimit), std::cout);
             return 0;
         }
+
         std::ostringstream source; source << stream.rdbuf();
         if (!directory.empty()) std::filesystem::create_directories(directory);
         auto output = [&](const std::string& stage, const std::string& filename, auto printer) {
@@ -59,7 +64,11 @@ int main(int argc, char** argv) {
                 std::ofstream file(path);
                 if (!file || !(file << text.str())) throw std::runtime_error("cannot write output: " + path.string());
             }
-            if (mode == "--all" || mode == stage) std::cout << "== " << stage.substr(2) << " ==\n" << text.str();
+            if (mode == "--all" || mode == stage) {
+                // SVG 的 stdout 必须是完整的 XML 文档，不能加终端阶段标题。
+                if (stage != "--cfg-svg") std::cout << "== " << stage.substr(2) << " ==\n";
+                std::cout << text.str();
+            }
         };
         auto tokens = lex(source.str());
         output("--tokens", "01_tokens.txt", [&](auto& out) { printTokens(tokens, out); });
@@ -77,6 +86,11 @@ int main(int argc, char** argv) {
             const auto graph = buildCFG(tac);
             output("--cfg", "04_cfg.txt", [&](auto& out) { printCFG(tac, graph, out); });
             return 0; // CFG 是分析结果，不进入目标代码生成或执行。
+        }
+        if (mode == "--cfg-svg") {
+            const auto graph = buildCFG(tac);
+            output("--cfg-svg", "04_cfg.svg", [&](auto& out) { printCFGSvg(tac, graph, out); });
+            return 0;
         }
         auto target = lower(tac);
         output("--target", "05_target.mvm", [&](auto& out) { printTarget(target, out); });
